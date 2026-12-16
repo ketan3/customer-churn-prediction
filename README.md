@@ -1,6 +1,10 @@
 # Customer churn prediction
 
-A local retention dashboard and prediction API for IBM's Telco sample. Enter nine service and billing details to get a churn score, a review flag and the four largest log-odds contributions. The dashboard and API call the same Python scoring function. No customer records are persisted.
+[**Open the live dashboard**](https://ketan-customer-churn.streamlit.app/) · Try changing Contract from Month-to-month to Two year with the sample inputs. The estimated score changes from 72.1% to 35.3%.
+
+Streamlit Community Cloud hosts the dashboard. Run the API locally using the commands below.
+
+A retention dashboard and prediction API for IBM's Telco sample. Enter nine service and billing details to get a churn score, a review flag and the four largest log-odds contributions. The dashboard and API call the same Python scoring function. No customer records are persisted.
 
 ## Run
 
@@ -38,4 +42,4 @@ Of 412 customers flagged, 240 churned and 172 stayed. The model missed 134 churn
 
 ## Limits
 
-This sample records historical churn. The split does not validate future performance. Check feature availability at prediction time, probability calibration, drift and subgroup performance before operational use. The demo has no authentication. Keep it local and use sample records.
+This sample records historical churn. The split does not validate future performance. Check feature availability at prediction time, probability calibration, drift and subgroup performance before operational use. The demo has no authentication. Keep the API local and use sample records in the dashboard.
