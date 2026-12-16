@@ -1,0 +1,37 @@
+from typing import Literal
+from fastapi import FastAPI
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from src.predict import read_model, score
+
+app = FastAPI(title="Telco churn scoring", version="1.0")
+Addon = Literal["Yes", "No", "No internet service"]
+
+
+class Customer(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
+    tenure: int = Field(ge=0, le=72)
+    MonthlyCharges: float = Field(ge=0, le=120)
+    TotalCharges: float = Field(ge=0, le=9000)
+    Contract: Literal["Month-to-month", "One year", "Two year"]
+    InternetService: Literal["DSL", "Fiber optic", "No"]
+    PaymentMethod: Literal["Bank transfer (automatic)", "Credit card (automatic)", "Electronic check", "Mailed check"]
+    PaperlessBilling: Literal["Yes", "No"]
+    TechSupport: Addon
+    OnlineSecurity: Addon
+
+    @model_validator(mode="after")
+    def check_services(self):
+        for service in (self.TechSupport, self.OnlineSecurity):
+            if (self.InternetService == "No") != (service == "No internet service"):
+                raise ValueError("Internet service and add-ons disagree")
+        return self
+
+
+@app.get("/health")
+def health():
+    return {"ready": bool(read_model())}
+
+
+@app.post("/predict")
+def predict(customer: Customer):
+    return score(customer.model_dump())
