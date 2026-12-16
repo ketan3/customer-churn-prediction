@@ -1,0 +1,41 @@
+# Customer churn prediction
+
+A local retention dashboard and prediction API for IBM's Telco sample. Enter nine service and billing details to get a churn score, a review flag and the four largest log-odds contributions. The dashboard and API call the same Python scoring function. No customer records are persisted.
+
+## Run
+
+On Windows, extract to a separate folder and double-click **start.cmd** with Python on PATH. This creates an isolated environment and installs dependencies. Visit http://localhost:8501 and http://127.0.0.1:8000/docs. Close both terminals to stop. Python 3.12 was used for verification. If using an existing environment with the packages installed, skip setup and run the last two commands in separate terminals.
+
+    python -m pip install -r requirements.txt
+    python -m pytest -q
+    python -m uvicorn api.main:app
+    python -m streamlit run app.py
+
+Alternatively run **docker compose up --build**. The included model works offline after installation. For a CMD request from the project directory use
+
+    curl.exe -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" --data-binary "@example.json"
+
+GET /health checks model availability. POST /predict validates the nine inputs, rejects extra keys and returns probability, threshold, review and log-odds contributions. Input limits reflect the sample domain. The contributions sum with the intercept before the logistic transformation. They are associations, not causal effects.
+
+## Experiment
+
+[IBM Telco Customer Churn CSV](https://github.com/IBM-Labs/telco-customer-churn-on-icp4d/blob/master/data/Telco-Customer-Churn.csv) • 7,043 unique customer IDs • 1,869 churn events (26.54%).
+
+Run **python -m src.train** to download the CSV with a checksum check, or supply the original file at data/raw/customer_churn.csv. The optional notebook in notebooks/ runs in a Jupyter kernel with these dependencies. The 11 blank accumulated charges at zero tenure are assumed zero. Other unexpected missing predictors stop training. Customer IDs and demographics are excluded. Stratified random splits with seed 42 reserve 4,507 records for fitting, 1,127 for validation and 1,409 for testing. Standardization and one-hot encoding are fitted only on training rows.
+
+Logistic regression gave validation ROC-AUC 0.849 vs 0.842 for a 200-tree random forest. Logistic regression supports compact JSON export and feature contributions. A validation sweep from 0.10 through 0.90 in 0.01 steps selected 0.42 for F1. The training script verifies score parity on every held-out row before updating models/model.json and reports/results.json. Restart services after retraining.
+
+| Held-out metric | Logistic regression | Always predict stay |
+|---|---:|---:|
+| ROC-AUC | 0.839 | 0.500 |
+| Average precision | 0.641 | 0.265 |
+| Accuracy | 78.3% | 73.5% |
+| Precision | 58.3% | 0 by convention |
+| Recall | 64.2% | 0% |
+| F1 | 0.611 | 0 |
+
+Of 412 customers flagged, 240 churned and 172 stayed. The model missed 134 churners. A real team would select a threshold against outreach costs and retention capacity.
+
+## Limits
+
+This sample records historical churn. The split does not validate future performance. Check feature availability at prediction time, probability calibration, drift and subgroup performance before operational use. The demo has no authentication. Keep it local and use sample records.
