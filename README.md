@@ -1,74 +1,137 @@
-# Customer churn prediction
+# Customer churn prediction · Retention desk
 
-[**Open the live dashboard**](https://ketan-customer-churn.streamlit.app/) · Try changing Contract from Month-to-month to Two year with the sample inputs. The estimated score changes from 72.1% to 35.3%.
+[**Try the dashboard**](https://ketan-customer-churn.streamlit.app/) · [Sample account](example.json) · [Evaluation results](reports/results.json) · [Automated checks](https://github.com/ketan3/customer-churn-prediction/actions/workflows/checks.yml)
 
-Streamlit Community Cloud hosts the dashboard. Run the API locally using the commands below.
+A retention team has time to contact only a fraction of its customers. Who should it call first, what should it ask about, and how much could it afford to spend?
 
-A retention dashboard and prediction API for IBM's Telco sample. Enter nine service and billing details to get a churn score, a review flag and the five largest SHAP effects in the dashboard. The dashboard and API call the same Python scoring function. Scoring does not save customer records. Saving a plan comparison is optional.
+Retention desk ranks telecom accounts by estimated churn risk, explains each score and lets analysts explore outreach costs. The logistic regression model flagged **412 of 1,409 held-out accounts**. Of those flagged, **240 actually churned**. Contacting every flagged account would also have reached 172 customers who stayed and missed 134 who left.
 
-## Run
+![Customer review showing estimated churn risk and the five strongest factors](docs/images/review.png)
 
-On Windows, extract to a separate folder and double-click **start.cmd** with Python on PATH. This creates an isolated environment and installs dependencies. Visit http://localhost:8501 and http://127.0.0.1:8000/docs. Close both terminals to stop. Python 3.12 was used for verification. If using an existing environment with the packages installed, skip setup and run the last two commands in separate terminals.
+**Stack** · Python 3.12 · pandas · scikit-learn · Streamlit · FastAPI · Pydantic · PostgreSQL · Docker · GitHub Actions
 
-    python -m pip install -r requirements.txt
-    python -m pytest -q
-    python -m uvicorn api.main:app
-    python -m streamlit run app.py
+## Try the demo
 
-Alternatively run **docker compose up --build**. The included model works offline after installation. For a CMD request from the project directory use
+Use sample data only. The public Streamlit dashboard runs without an API key. The standalone FastAPI service runs locally.
 
-    curl.exe -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" --data-binary "@example.json"
+1. **Customer review** starts with a five-month account on a month-to-month contract. Its estimated churn risk is **72.1%**. Expand the calculation to inspect all nine factors.
+2. **What-if simulator** changes the contract to two years. With the same bill and services, the score falls to **35.3%**. This compares two predictions. It cannot establish that offering the contract would prevent churn.
+3. **Batch & ROI** starts with three example plans. Two cross the 42% review threshold. Filter the list, set contact capacity and export the shortlist. Try changing the cost per contact and assumed retention rate to see when outreach breaks even.
+4. **Retention tools** answers a limited set of questions using calculations and templates. Choose **Ask the batch** and enter “Who should I contact first?” to rank flagged accounts within a budget. Email and call drafts stay in the dashboard until downloaded.
 
-GET /health checks model availability. POST /predict validates the nine inputs, rejects extra keys and returns probability, threshold, review and log-odds contributions. Input limits reflect the sample domain. The contributions sum with the intercept before the logistic transformation. They are associations, not causal effects.
+![Comparison of current and proposed plan scores](docs/images/scenario.png)
 
-## Experiment
+## Where churn was concentrated
 
-[IBM Telco Customer Churn CSV](https://github.com/IBM-Labs/telco-customer-churn-on-icp4d/blob/master/data/Telco-Customer-Churn.csv) • 7,043 unique customer IDs • 1,869 churn events (26.54%).
+In the [IBM Telco sample](https://github.com/IBM-Labs/telco-customer-churn-on-icp4d/blob/master/data/Telco-Customer-Churn.csv), 1,869 of 7,043 accounts churned (26.5%). In **Churn trends**, compare groups by contract, internet service, payment method, tenure or monthly charges.
 
-Run **python -m src.train** to download the CSV with a checksum check, or supply the original file at data/raw/customer_churn.csv. The optional notebook in notebooks/ runs in a Jupyter kernel with these dependencies. The 11 blank accumulated charges at zero tenure are assumed zero. Other unexpected missing predictors stop training. Customer IDs and demographics are excluded. Stratified random splits with seed 42 reserve 4,507 records for fitting, 1,127 for validation and 1,409 for testing. Standardization and one-hot encoding are fitted only on training rows.
+| Group | Churned | Accounts | Observed churn |
+|---|---:|---:|---:|
+| First six months | 784 | 1,481 | 52.9% |
+| Months 49–72 | 213 | 2,239 | 9.5% |
+| Month-to-month contract | 1,655 | 3,875 | 42.7% |
+| Two-year contract | 48 | 1,695 | 2.8% |
 
-Logistic regression gave validation ROC-AUC 0.849 vs 0.842 for a 200-tree random forest. Logistic regression supports compact JSON export and feature contributions. A validation sweep from 0.10 through 0.90 in 0.01 steps selected 0.42 for F1. The training script verifies score parity on every held-out row before updating models/model.json and reports/results.json. Restart services after retraining.
+The early-tenure gap makes onboarding a useful place to investigate. A randomized outreach pilot could measure whether a check-in reduces churn enough to cover its cost. Tenure and contract groups overlap, so their counts cannot be added.
 
-| Held-out metric | Logistic regression | Always predict stay |
-|---|---:|---:|
-| ROC-AUC | 0.839 | 0.500 |
-| Average precision | 0.641 | 0.265 |
-| Accuracy | 78.3% | 73.5% |
-| Precision | 58.3% | 0 by convention |
-| Recall | 64.2% | 0% |
-| F1 | 0.611 | 0 |
+![Historical churn rates and account counts by contract](docs/images/trends.png)
 
-Of 412 customers flagged, 240 churned and 172 stayed. The model missed 134 churners. A real team would select a threshold against outreach costs and retention capacity.
+## Model selection
 
-## Limits
+The [benchmark](reports/benchmark.json) compares 13 configurations using the same five stratified folds on 4,507 training rows. Challengers add log-transformed tenure. Only the original model and the highest-ranked challenger in this run were scored on the separate 1,127-row validation split.
 
-This sample records historical churn. The split does not validate future performance. Check feature availability at prediction time, probability calibration, drift and subgroup performance before operational use. The demo has no authentication. Keep the API local and use sample records in the dashboard.
+| Model | Mean CV ROC-AUC | Validation ROC-AUC | Validation average precision |
+|---|---:|---:|---:|
+| Logistic regression, original | 0.8407 | **0.8492** | **0.6704** |
+| Logistic regression, log tenure, C=1 | 0.8446 | — | — |
+| Random forest, minimum leaf size 12 | 0.8441 | — | — |
+| Histogram gradient boosting, 4 leaves, 120 rounds | **0.8451** | 0.8487 | 0.6643 |
 
-## Churn trends and batch review
+The small cross-validation advantage of boosting did not carry over to validation. Logistic regression stayed in the app because its weights are easy to inspect, export and explain. A sweep from 0.10 to 0.90 in steps of 0.01 selected **0.42** by validation F1.
 
-Compare observed churn rates by contract, service, payment, tenure or monthly charges. Run `python -m src.segments` to rebuild the offline aggregate from the IBM sample. Each group covers the same 7,043 customers. Avoid adding totals across groups.
+| Held-out results | ROC-AUC | Average precision | Accuracy | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Logistic regression | 0.839 | 0.641 | 78.3% | 58.3% | 64.2% | 0.611 |
+| Always predict stay | 0.500 | 0.265 | 73.5% | — | 0% | 0 |
 
-Open **Batch review** to compare three sample contracts, download the CSV template, or upload up to 10,000 example rows (5 MB, UTF-8). Keep all nine headers and omit identifiers and targets. Use whole months for tenure. Results retain original record numbers starting at 1. Set outreach capacity and export the highest scoring records. The CSV stores probabilities as fractions. The review threshold stays at 0.42. Billed charges do not measure avoided loss.
+The [training pipeline](src/train.py) uses stratified random splits with seed 42. It treats 11 blank total charges at zero tenure as zero, excludes IDs and demographic fields, and fits scaling and one-hot encoding on training rows only. It verifies that the exported scorer reproduces every held-out probability.
 
-For programmatic use, POST a JSON array of 1 to 10,000 objects shaped like `example.json` to `/predict/batch`. The response preserves input order. Invalid records reject the batch. Try it locally in /docs with sample data.
+**How explanations work.** For this additive model, subtracting each field's average training contribution from its contribution for one customer gives its interventional SHAP value in log-odds. Adding all nine effects to the training mean log-odds and applying the logistic function reproduces the score. Correlated attributes can share information.
 
-## Explain a review
+## Architecture
 
-Customer review shows the five largest signed effects and expands to all nine. POST the same JSON as /predict to /explain to get the original prediction plus base_log_odds, shap_log_odds and actions. The downloaded JSON includes the same fields.
+```mermaid
+flowchart TD
+    A["IBM Telco CSV"] --> B["pandas and scikit-learn training"]
+    B --> C["Model weights and training frequencies"]
+    B --> D["Evaluation and drift reference"]
+    C --> E["Shared Python scorer"]
+    F["Account form or CSV"] --> G["Streamlit dashboard"]
+    H["JSON requests"] --> I["FastAPI"]
+    G --> J["Pydantic validation"]
+    I --> J
+    J --> E
+    E --> K["Predictions and explanations"]
+    K --> G
+    K --> I
+    D --> G
+    G -->|"Explicit save"| L["Session or optional PostgreSQL"]
+```
 
-For this additive logistic model, the exact interventional SHAP value of each field in log-odds is its fitted contribution minus its mean contribution across training rows. Numeric terms are already centered. Training frequencies center each categorical field as one group. Add the nine values to the training mean log-odds and apply the logistic function to recover the probability. These values describe associations, including among correlated fields. They do not estimate the impact of changing a plan.
+Streamlit imports the scoring functions directly. It does not require a separate API server. Scoring does not persist uploaded accounts. Only an explicit comparison save writes a summary.
 
-Flagged accounts get up to three rule-based conversation suggestions. Review these with a human. Nothing is sent to customers.
+## Run locally
 
-To reproduce the comparison, run `python -m src.benchmark`. With XGBoost and CatBoost installed, add `--extended`. The benchmark writes reports/benchmark.json without replacing model weights.
+With Docker Compose, run `docker compose up --build` from the repository root. On Windows with Python installed, [start.cmd](start.cmd) sets up an environment and launches both services.
 
-## What-if simulator
+For a manual installation, use Python 3.12 and a virtual environment.
 
-Choose the starting account in Customer review. Open What-if simulator, select a proposed contract and adjust the monthly bill. Only those two fields change. The score difference is in percentage points and does not measure the causal impact of an offer.
+```bash
+git clone https://github.com/ketan3/customer-churn-prediction.git
+cd customer-churn-prediction
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
 
-POST /simulate accepts a JSON object containing customer (the full example.json object), contract (a valid contract label) and monthly_charges (the proposed total monthly bill from 0 to 120). The endpoint returns both probabilities, review flags, the threshold and changes in probability and monthly bill. It never writes history.
+Open [the dashboard](http://localhost:8501). For [interactive API documentation](http://127.0.0.1:8000/docs), run `python -m uvicorn api.main:app` in a second terminal using the same environment.
 
-### Optional comparison history
+## API
+
+| Method | Path | Input and output |
+|---|---|---|
+| GET | `/health` | Checks that the model can load |
+| POST | `/predict` | One [sample-shaped object](example.json) → probability, threshold, review flag and raw contributions |
+| POST | `/predict/batch` | Array of 1–10,000 accounts → numbered predictions in input order |
+| POST | `/explain` | One account → prediction plus baseline, nine centered SHAP effects and suggested actions |
+| POST | `/simulate` | `customer` object, `contract` and `monthly_charges` → before and after scores, flags and percentage-point change |
+
+```bash
+curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" --data-binary "@example.json"
+```
+
+The API rejects unknown fields and inconsistent service choices. An invalid row rejects the batch. For CSV uploads use the template in **Batch & ROI** (UTF-8, 5 MB maximum, 10,000 rows). Keep exactly the nine headers and omit IDs and labels. The dashboard ranks by score while retaining the original record numbers. Downloaded probabilities are fractions.
+
+## Reproduce the analysis
+
+```bash
+python -m pytest -q
+python -m src.train
+python -m src.benchmark
+python -m src.segments
+```
+
+The first run that needs raw data downloads the CSV and checks its SHA-256 digest. Alternatively, place the original file at `data/raw/customer_churn.csv`. The included model and summaries support offline scoring after installation. Training replaces the model, results and drift reference. Restart both services after retraining. The optional `--extended` benchmark requires XGBoost and CatBoost.
+
+[GitHub Actions](.github/workflows/checks.yml) runs the tests against a disposable PostgreSQL service, exercises the dashboard in Chrome, validates Docker Compose and checks that the container can load the model.
+
+## Operating assumptions
+
+- **Outreach economics.** Expected contribution equals the sum of score-weighted monthly bills multiplied by the assumed prevention rate, retained months and margin, less contact costs. Return on spend divides that result by total campaign cost. Zero spend makes the ratio undefined. These are planning scenarios.
+- **Drift.** The dashboard compares the entire upload to the training reference for nine inputs and the score. Total variation distance is half the sum of absolute differences in bin shares. The default 15% alert threshold and minimum 100 accounts are heuristics. Measuring accuracy changes requires observed outcomes.
+- **Privacy.** The demo has no authentication. Use synthetic records, keep the API local and avoid shared database history on public instances.
+- **Generalization.** A historical random split cannot establish future performance. Before operational use, validate against a later period, check calibration and subgroup performance, and tune the threshold to outreach capacity and cost.
+
+## Optional comparison history
 
 Save comparison stores the selected plan terms, monthly bills, scores, threshold and UTC time. The default keeps up to 50 entries in the current Streamlit session. Export comparisons downloads the visible history as CSV.
 
@@ -79,17 +142,3 @@ For a private local demo with PostgreSQL, set CHURN_DB_PASSWORD in the shell env
 The database uses a persistent Docker volume without a published database port. Alternatively, install requirements.txt and set CHURN_HISTORY_DSN to a dedicated PostgreSQL database connection string for the dashboard process. The account needs permission to create the churn_comparisons table and read and insert records. Keep credentials out of source control.
 
 The dashboard reads the latest 50 summaries only when saving or pressing Load recent comparisons. Older rows remain in PostgreSQL. All visitors to that instance share history. Keep this mode local with sample data until authentication and access controls are in place.
-
-## Campaign ROI and monitoring
-
-Open **Batch & ROI** and select the review capacity. The ROI panel uses just the shortlist. It estimates saved accounts as the sum of scores times the assumed prevention rate. Each monthly bill is weighted by its churn score, extra months retained, prevention rate and contribution margin. Subtract the cost of contacting every shortlisted account to get net contribution. ROI divides this result by campaign cost and is unavailable when cost is zero. These are illustrative assumptions, with no measured intervention effect.
-
-Drift monitoring uses the full validated upload. The reference contains aggregate distributions of nine inputs and model scores from the 4,507 training rows. Retraining regenerates reports/reference.json. For each field, total variation distance is half the sum of absolute differences between bin shares. Numeric cut points are in src/impact.py. The default 15% threshold and minimum of 100 rows are screening heuristics. This is an on-demand check. Evaluating actual performance over time requires later churn outcomes.
-
-## Retention tools
-
-On the V2 branch, open **Retention tools**. The first four tasks use the current Customer review inputs. Risk explanation translates the largest SHAP effects, Retention strategy orders next steps, and Email draft and Call script produce customer-facing text. Review drafts before use. No messages are sent.
-
-Executive summary and Ask the batch use all validated accounts in Batch & ROI, including the three demonstration plans when no CSV is uploaded. Ask about average risk, flagged accounts, contract groups, the highest score or who to contact first. For example, try “Who should I prioritize with a budget of 50000?” Set cost per account in the same currency. The calculation ranks flagged accounts by risk, assumes a flat contact cost and shows the first ten record numbers. It does not optimize incremental profit. Unsupported questions receive a help message. The last eight exchanges stay in the current session and reset when the batch or budget controls change.
-
-All six tasks use local calculations and fixed templates. No API key or language model is needed.
