@@ -1,27 +1,7 @@
-"""Session-local assistant. No automatic requests to language models."""
+"""Template-based account notes and batch calculations."""
 from hashlib import sha256
-import httpx
 import streamlit as st
-from .assistant import (CLOUD, LOCAL, MODES, OFFLINE, account_notes, answer,
-                        cloud_ready, generate, summary)
-
-
-def writing(mode, evidence, provider):
-    key = (mode, evidence, provider)
-    label = "Generate with " + provider if provider != CLOUD else "Send displayed text to cloud and draft"
-    if provider != OFFLINE and st.button(label, key="write_assistant"):
-        st.session_state.pop("assistant_result", None)
-        try:
-            with st.spinner("Preparing a draft…"):
-                st.session_state.assistant_result = (key, generate(mode, evidence, provider))
-        except (ValueError, httpx.HTTPError):
-            st.warning("No complete AI reply. The offline result is still available above.")
-    prior, result = st.session_state.get("assistant_result", (None, None))
-    if key == prior:
-        st.caption("AI draft · Verify figures and wording before use.")
-        st.text(result)
-    text = result if key == prior else evidence
-    st.download_button("Download text", text, "retention-note.txt", "text/plain", key="export_note")
+from .assistant import MODES, account_notes, answer, summary
 
 
 def chat(batch):
@@ -54,19 +34,10 @@ def chat(batch):
 
 
 def assistant(row, result, batch, demo):
-    st.subheader("Retention assistant")
+    st.subheader("Retention tools")
     st.caption("Review sample accounts only. No emails or customer messages are sent.")
-    a, b = st.columns([2, 1])
-    mode = a.radio("Task", MODES, horizontal=True, key="assistant_mode")
-    options = [OFFLINE, LOCAL] + ([CLOUD] if cloud_ready() else [])
-    provider = b.selectbox("Writing mode", options, key="assistant_provider")
-    if provider == CLOUD:
-        st.warning("The cloud button sends the displayed source text to the configured provider. "
-                   "Only use synthetic data. Questions and raw CSV files stay here.")
-    elif provider == LOCAL:
-        st.caption("Uses Qwen 3 4B on the dashboard server. The first reply may take up to three minutes.")
-    else:
-        st.caption("Offline mode uses calculations and templates. Choose Local Qwen for an AI rewrite.")
+    mode = st.radio("Task", MODES, horizontal=True, key="assistant_mode")
+    st.caption("Uses fixed templates and calculations. No external writing service is required.")
     if mode in MODES[:4]:
         st.markdown("**Source · Customer review**")
         if not result["review"] and mode in MODES[2:4]:
@@ -82,6 +53,4 @@ def assistant(row, result, batch, demo):
         if mode != MODES[5]:
             with st.container(border=True):
                 st.text(evidence)
-        else:
-            st.caption("Optional rewrite uses only the most recent calculated answer.")
-        writing(mode, evidence, provider)
+        st.download_button("Download text", evidence, "retention-note.txt", "text/plain", key="export_note")

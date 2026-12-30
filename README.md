@@ -58,7 +58,7 @@ Customer review shows the five largest signed effects and expands to all nine. P
 
 For this additive logistic model, the exact interventional SHAP value of each field in log-odds is its fitted contribution minus its mean contribution across training rows. Numeric terms are already centered. Training frequencies center each categorical field as one group. Add the nine values to the training mean log-odds and apply the logistic function to recover the probability. These values describe associations, including among correlated fields. They do not estimate the impact of changing a plan.
 
-Flagged accounts get up to three rule-based conversation suggestions. Review these with a human. The optional draft button sends only the first predefined suggestion to Qwen 3 (qwen3:4b) at the Streamlit server's local Ollama endpoint, 127.0.0.1:11434. It requires Ollama and the model on that host. If unavailable the suggestions still work. Nothing is sent to customers.
+Flagged accounts get up to three rule-based conversation suggestions. Review these with a human. Nothing is sent to customers.
 
 To reproduce the comparison, run `python -m src.benchmark`. With XGBoost and CatBoost installed, add `--extended`. The benchmark writes reports/benchmark.json without replacing model weights.
 
@@ -86,12 +86,10 @@ Open **Batch & ROI** and select the review capacity. The ROI panel uses just the
 
 Drift monitoring uses the full validated upload. The reference contains aggregate distributions of nine inputs and model scores from the 4,507 training rows. Retraining regenerates reports/reference.json. For each field, total variation distance is half the sum of absolute differences between bin shares. Numeric cut points are in src/impact.py. The default 15% threshold and minimum of 100 rows are screening heuristics. This is an on-demand check. Evaluating actual performance over time requires later churn outcomes.
 
-## Retention assistant
+## Retention tools
 
-On the V2 branch, open **AI assistant**. The first four tasks use the current Customer review inputs. Risk explanation translates the largest SHAP effects, Retention strategy orders next steps, and Email draft and Call script produce customer-facing text. Review drafts before use. No messages are sent.
+On the V2 branch, open **Retention tools**. The first four tasks use the current Customer review inputs. Risk explanation translates the largest SHAP effects, Retention strategy orders next steps, and Email draft and Call script produce customer-facing text. Review drafts before use. No messages are sent.
 
 Executive summary and Ask the batch use all validated accounts in Batch & ROI, including the three demonstration plans when no CSV is uploaded. Ask about average risk, flagged accounts, contract groups, the highest score or who to contact first. For example, try “Who should I prioritize with a budget of 50000?” Set cost per account in the same currency. The calculation ranks flagged accounts by risk, assumes a flat contact cost and shows the first ten record numbers. It does not optimize incremental profit. Unsupported questions receive a help message. The last eight exchanges stay in the current session and reset when the batch or budget controls change.
 
-Offline mode is the default. It needs no network and gives repeatable calculations and templates. Local Qwen uses qwen3:4b through Ollama on the machine running Streamlit. With Ollama running and the model present, choose Local Qwen then Generate. The dashboard allows a three-minute read timeout and keeps the offline source if generation fails. A hosted Streamlit app cannot reach a laptop's loopback address.
-
-To optionally enable cloud writing in a private environment, set RETENTION_CHAT_URL to a trusted HTTPS chat completions endpoint, RETENTION_CHAT_MODEL to its model ID and RETENTION_CHAT_KEY to a server-side secret. The endpoint must accept OpenAI-compatible chat messages. Never commit a key. Only the explicit cloud button sends the displayed evidence and writing instructions. Evidence can include individual account attributes, scores or record numbers. Use synthetic data only. Raw uploads and free-text questions are excluded. Keep this off on public demos to avoid uncontrolled usage. No automatic provider fallback occurs.
+All six tasks use local calculations and fixed templates. No API key or language model is needed.

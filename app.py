@@ -7,9 +7,8 @@ from src.what_if import render
 from src.assistant_ui import assistant
 import streamlit as st
 import pandas as pd
-import httpx
 from api.main import Customer, explain_customer
-from src.retention import LABELS, draft
+from src.retention import LABELS
 from src.predict import ROOT, read_model
 
 st.set_page_config(page_title="Retention desk", page_icon=":material/insights:", layout="wide")
@@ -27,7 +26,7 @@ st.markdown("""
 <h1>Retention desk</h1><p>Review risk, compare plans and estimate the value of outreach.</p></header>
 """, unsafe_allow_html=True)
 review, simulator, queue, insights, performance, advisor = st.tabs(
-    ["Customer review", "What-if simulator", "Batch & ROI", "Churn trends", "Model performance", "AI assistant"])
+    ["Customer review", "What-if simulator", "Batch & ROI", "Churn trends", "Model performance", "Retention tools"])
 levels = read_model()["categories"]
 with review:
     st.subheader("Account details")
@@ -58,14 +57,6 @@ with review:
     for action in out["actions"]:
         left.write("• " + action)
     left.caption("Rule-based guidance for human review. No action is sent automatically.")
-    if out["review"] and left.button("Draft opener with local Qwen"):
-        try:
-            with st.spinner("Drafting a question…"):
-                message = draft(out["actions"])
-            left.caption("AI draft · Review before use")
-            left.text(message)
-        except (httpx.HTTPError, ValueError):
-            left.info("Local Qwen is unavailable. Use the suggested steps above.")
     right.subheader("What moved the score?")
     top = list(effects)[:5]
     chart = pd.DataFrame({"Factor": [f"{LABELS[k]} · {row[k]}" for k in top],

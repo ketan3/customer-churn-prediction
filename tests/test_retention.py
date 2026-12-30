@@ -1,8 +1,6 @@
 import json
 import math
-from unittest.mock import patch
 
-import httpx
 import pytest
 from fastapi.testclient import TestClient
 from streamlit.testing.v1 import AppTest
@@ -10,7 +8,7 @@ from streamlit.testing.v1 import AppTest
 from api.main import app
 from src.predict import ROOT, score
 from src.preprocessing import CAT, NUM, load
-from src.retention import draft, explain
+from src.retention import explain
 
 sample = json.loads((ROOT / "example.json").read_text())
 
@@ -34,24 +32,10 @@ def test_explain_api():
     assert not low["review"] and "routine" in low["actions"][0]
 
 
-def test_local_draft():
-    answer = "How has setup gone so far?"
-    with patch("src.retention.httpx.post") as post:
-        post.return_value.json.return_value = {"response": answer}
-        assert draft(explain(sample)["actions"]) == answer
-        payload = post.call_args.kwargs["json"]
-        assert "79.5" not in payload["prompt"]
-        post.return_value.json.return_value = {"response": " "}
-        with pytest.raises(ValueError):
-            draft(["Ask about setup."])
-
-
-def test_offline_review():
+def test_review_guidance():
     ui = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
-    with patch("src.retention.httpx.post", side_effect=httpx.ConnectTimeout("offline")):
-        ui.button[0].click().run()
     assert not ui.exception
-    assert any("unavailable" in item.value for item in ui.info)
+    assert any("setup" in m.value for m in ui.markdown)
     ui.selectbox[0].select("Two year").run()
     assert not ui.exception
-    assert all("Qwen" not in button.label for button in ui.button)
+    assert any("routine service" in m.value for m in ui.markdown)

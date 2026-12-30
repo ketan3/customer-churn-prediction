@@ -1,16 +1,11 @@
 """Evidence-first writing and deterministic questions about the active batch."""
-import os
 import re
 from decimal import Decimal
-import httpx
 
 from .retention import LABELS
 
 MODES = ("Risk explanation", "Retention strategy", "Email draft", "Call script",
          "Executive summary", "Ask the batch")
-LOCAL = "Local Qwen"
-CLOUD = "Cloud"
-OFFLINE = "Offline"
 
 
 def account_notes(row, out):
@@ -85,46 +80,3 @@ def answer(batch, question, budget, cost):
                              "mean risk", "monthly", "how many", "revenue at risk")):
         return summary(batch)
     return None
-
-
-def cloud_ready():
-    return (os.getenv("RETENTION_CHAT_URL", "").startswith("https://")
-            and bool(os.getenv("RETENTION_CHAT_MODEL")) and bool(os.getenv("RETENTION_CHAT_KEY")))
-
-
-def generate(mode, evidence, provider):
-    instructions = {
-        MODES[0]: "Explain the estimated risk in plain English. Preserve directions and uncertainty.",
-        MODES[1]: "Turn these steps into a short prioritized plan with one follow-up question.",
-        MODES[2]: "Write a courteous customer email with subject line. Never mention scoring or churn.",
-        MODES[3]: "Write an agent call script with an opening, discovery question and close. No risk scores.",
-        MODES[4]: "Summarize the batch for a manager. Distinguish billed amounts from losses.",
-        MODES[5]: "Explain this calculated result to a manager in two sentences.",
-    }
-    prompt = (instructions[mode] + " Use only the supplied facts. No new figures, offers, promises, "
-              "causal claims or personal details. Under 100 words. Plain text only.\n" + evidence)
-    timeout = httpx.Timeout(180, connect=4)
-    if provider == LOCAL:
-        response = httpx.post("http://127.0.0.1:11434/api/generate", trust_env=False,
-                              timeout=timeout, json=dict(model="qwen3:4b", stream=False,
-                              think=False, prompt=prompt, options=dict(temperature=0, num_predict=320)))
-    elif provider == CLOUD and cloud_ready():
-        response = httpx.post(os.environ["RETENTION_CHAT_URL"], timeout=timeout, trust_env=False,
-                              headers={"Authorization": "Bearer " + os.environ["RETENTION_CHAT_KEY"]},
-                              json=dict(model=os.environ["RETENTION_CHAT_MODEL"],
-                                        messages=[dict(role="user", content=prompt)]))
-    else:
-        raise ValueError("Provider unavailable")
-    response.raise_for_status()
-    data = response.json()
-    try:
-        if provider == LOCAL:
-            text, reason = data["response"], data.get("done_reason")
-        else:
-            choice = data["choices"][0]
-            text, reason = choice["message"]["content"], choice.get("finish_reason")
-    except (IndexError, KeyError, TypeError) as exc:
-        raise ValueError("Unexpected provider response") from exc
-    if not isinstance(text, str) or not text.strip() or reason == "length" or "<think>" in text:
-        raise ValueError("Incomplete draft")
-    return text.strip()

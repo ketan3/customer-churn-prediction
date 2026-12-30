@@ -1,13 +1,9 @@
 import json
-from unittest.mock import patch
 
-import httpx
 import pandas as pd
-import pytest
 from streamlit.testing.v1 import AppTest
 
-from src.assistant import (LOCAL, CLOUD, MODES, account_notes, answer, generate,
-                           summary, cloud_ready)
+from src.assistant import MODES, account_notes, answer, summary
 from src.predict import ROOT
 from src.retention import explain
 
@@ -38,28 +34,6 @@ def test_questions():
     assert answer(batch, "predict our profit next year", 0, 0) is None
 
 
-def test_generation(monkeypatch):
-    monkeypatch.delenv("RETENTION_CHAT_KEY", raising=False)
-    assert not cloud_ready()
-    with patch("src.assistant.httpx.post") as post:
-        with pytest.raises(ValueError):
-            generate(MODES[0], "example", CLOUD)
-        post.assert_not_called()
-        post.return_value.json.return_value = {"response": "Draft"}
-        assert generate(MODES[0], "example", LOCAL) == "Draft"
-        assert post.call_args.kwargs["json"]["think"] is False
-        for data in [{"response": " "}, {"response": "partial", "done_reason": "length"}, {}]:
-            post.return_value.json.return_value = data
-            with pytest.raises(ValueError):
-                generate(MODES[0], "example", LOCAL)
-        monkeypatch.setenv("RETENTION_CHAT_KEY", "testing")
-        monkeypatch.setenv("RETENTION_CHAT_URL", "https://example.invalid/chat/completions")
-        monkeypatch.setenv("RETENTION_CHAT_MODEL", "mock")
-        post.return_value.json.return_value = {"choices": [{"message": {"content": "Cloud draft"}}]}
-        assert generate(MODES[4], summary(batch), CLOUD) == "Cloud draft"
-        assert "testing" not in str(post.call_args.kwargs["json"])
-
-
 def test_ui():
     ui = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
     for mode in MODES:
@@ -68,13 +42,6 @@ def test_ui():
     ui.text_input(key="batch_question_text").set_value("Who should I contact first?")
     next(b for b in ui.button if b.label == "Ask").click().run()
     assert ui.session_state["chat_log"][-1][1].startswith("With")
-    ui.selectbox(key="assistant_provider").select(LOCAL).run()
-    with patch("src.assistant_ui.generate", side_effect=httpx.ConnectTimeout("offline")):
-        ui.button(key="write_assistant").click().run()
-        assert any("offline result" in w.value for w in ui.warning)
-    with patch("src.assistant_ui.generate", return_value="Example draft"):
-        ui.button(key="write_assistant").click().run()
-        assert any(t.value == "Example draft" for t in ui.text)
     ui.number_input(key="chat_budget").set_value(1.).run()
     assert not ui.session_state["chat_log"]
-    assert all(t.value != "Example draft" for t in ui.text)
+    assert not ui.chat_message

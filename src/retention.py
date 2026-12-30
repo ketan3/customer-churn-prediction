@@ -1,5 +1,4 @@
 """Explain the additive logistic model relative to the training population."""
-import httpx
 from .predict import read_model, score
 
 LABELS = {
@@ -44,20 +43,3 @@ def actions(row, effects, review):
             del prompts[key]
     tips = [prompts[k] for k, v in effects.items() if v > 0 and k in prompts]
     return tips[:3] or ["Ask what could improve the customer's experience."]
-
-
-def draft(actions):
-    """Only send predefined prompts to a local Ollama instance."""
-    payload = dict(model="qwen3:4b", stream=False, think=False,
-                   options={"temperature": 0, "num_predict": 100},
-                   prompt="Write one friendly customer service opening question under 30 words. "
-                          "No offers, promises, statistics or explanations. Use this guidance: "
-                          + actions[0])
-    response = httpx.post("http://127.0.0.1:11434/api/generate", json=payload,
-                          timeout=httpx.Timeout(60, connect=3), trust_env=False)
-    response.raise_for_status()
-    data = response.json()
-    message = data.get("response") if isinstance(data, dict) else None
-    if not isinstance(message, str) or not message.strip() or data.get("done_reason") == "length":
-        raise ValueError("Incomplete draft")
-    return message.strip()
