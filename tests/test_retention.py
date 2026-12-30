@@ -53,4 +53,5 @@ def test_offline_review():
     assert not ui.exception
     assert any("unavailable" in item.value for item in ui.info)
     ui.selectbox[0].select("Two year").run()
-    assert not ui.exception and not ui.button
+    assert not ui.exception
+    assert all("Qwen" not in button.label for button in ui.button)

@@ -2,6 +2,7 @@ import csv
 import json
 from api.batch import rank_csv
 from src.segments import REPORT
+from src.what_if import render
 import streamlit as st
 import pandas as pd
 import httpx
@@ -12,8 +13,8 @@ from src.predict import ROOT, read_model
 st.set_page_config(page_title="Retention desk", layout="wide")
 st.caption("TELCO    /    CUSTOMER ANALYTICS")
 st.title("Retention desk")
-review, insights, queue, performance = st.tabs(
-    ["Customer review", "Churn trends", "Batch review", "Model performance"])
+review, insights, queue, performance, simulator = st.tabs(
+    ["Customer review", "Churn trends", "Batch review", "Model performance", "What-if simulator"])
 levels = read_model()["categories"]
 with review:
     a, b, c = st.columns(3)
@@ -144,3 +145,6 @@ with performance:
                                   "validation_ap": "Validation average precision"}).round(4),
                  hide_index=True)
     st.caption("The experiment does not change customer scores or evaluate challengers on the test set.")
+
+with simulator:
+    render(customer)

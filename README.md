@@ -4,7 +4,7 @@
 
 Streamlit Community Cloud hosts the dashboard. Run the API locally using the commands below.
 
-A retention dashboard and prediction API for IBM's Telco sample. Enter nine service and billing details to get a churn score, a review flag and the four largest log-odds contributions. The dashboard and API call the same Python scoring function. No customer records are persisted.
+A retention dashboard and prediction API for IBM's Telco sample. Enter nine service and billing details to get a churn score, a review flag and the five largest SHAP effects in the dashboard. The dashboard and API call the same Python scoring function. Scoring does not save customer records. Saving a plan comparison is optional.
 
 ## Run
 
@@ -61,3 +61,21 @@ For this additive logistic model, the exact interventional SHAP value of each fi
 Flagged accounts get up to three rule-based conversation suggestions. Review these with a human. The optional draft button sends only the first predefined suggestion to Qwen 3 (qwen3:4b) at the Streamlit server's local Ollama endpoint, 127.0.0.1:11434. It requires Ollama and the model on that host. If unavailable the suggestions still work. Nothing is sent to customers.
 
 To reproduce the comparison, run `python -m src.benchmark`. With XGBoost and CatBoost installed, add `--extended`. The benchmark writes reports/benchmark.json without replacing model weights.
+
+## What-if simulator
+
+Choose the starting account in Customer review. Open What-if simulator, select a proposed contract and adjust the monthly bill. Only those two fields change. The score difference is in percentage points and does not measure the causal impact of an offer.
+
+POST /simulate accepts a JSON object containing customer (the full example.json object), contract (a valid contract label) and monthly_charges (the proposed total monthly bill from 0 to 120). The endpoint returns both probabilities, review flags, the threshold and changes in probability and monthly bill. It never writes history.
+
+### Optional comparison history
+
+Save comparison stores the selected plan terms, monthly bills, scores, threshold and UTC time. The default keeps up to 50 entries in the current Streamlit session. Export comparisons downloads the visible history as CSV.
+
+For a private local demo with PostgreSQL, set CHURN_DB_PASSWORD in the shell environment to a new local password and run:
+
+    docker compose -f compose.yaml -f compose.history.yaml up --build
+
+The database uses a persistent Docker volume without a published database port. Alternatively, install requirements.txt and set CHURN_HISTORY_DSN to a dedicated PostgreSQL database connection string for the dashboard process. The account needs permission to create the churn_comparisons table and read and insert records. Keep credentials out of source control.
+
+The dashboard reads the latest 50 summaries only when saving or pressing Load recent comparisons. Older rows remain in PostgreSQL. All visitors to that instance share history. Keep this mode local with sample data until authentication and access controls are in place.
