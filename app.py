@@ -96,3 +96,20 @@ with queue:
             shortlist = pool.head(count)
             st.dataframe(shortlist.assign(Probability=shortlist.Probability.map("{:.1%}".format)), hide_index=True)
             st.download_button("Export shortlist", shortlist.to_csv(index=False), "review.csv", "text/csv")
+
+with performance:
+    st.divider()
+    st.subheader("Model comparison")
+    experiment = json.loads((ROOT / "reports/benchmark.json").read_text())
+    scores = pd.DataFrame(experiment["results"]).sort_values("auc", ascending=False)
+    st.caption(f"Five training folds · {experiment['train']:,} customers · All alternatives add log(1 + tenure).")
+    st.dataframe(scores[["name", "auc", "ap"]].rename(columns={
+        "name": "Model", "auc": "Mean ROC-AUC", "ap": "Mean average precision"
+    }).round(4), hide_index=True)
+    st.write(f"Validation on {experiment['validation']:,} customers compares the original model "
+             "with the highest cross-validation ROC-AUC alternative.")
+    st.dataframe(scores.dropna(subset=["validation_auc"])[["name", "validation_auc", "validation_ap"]]
+                 .rename(columns={"name": "Model", "validation_auc": "Validation ROC-AUC",
+                                  "validation_ap": "Validation average precision"}).round(4),
+                 hide_index=True)
+    st.caption("The experiment does not change customer scores or evaluate challengers on the test set.")
