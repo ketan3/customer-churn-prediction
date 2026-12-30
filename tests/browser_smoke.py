@@ -11,7 +11,6 @@ def run():
         page.get_by_role("tab", name="AI assistant", exact=True).click()
         expect(page.get_by_text("Retention assistant", exact=True).first).to_be_visible(timeout=20000)
         expect(page.get_by_text("Flagged for review at 72.1%", exact=False).first).to_be_visible()
-        page.get_by_text("Risk explanation", exact=True).first.click()
         page.get_by_text("Ask the batch", exact=True).last.click()
         page.get_by_placeholder("Budget or risk question").fill("Who should I contact first?")
         page.get_by_role("button", name="Ask", exact=True).click()

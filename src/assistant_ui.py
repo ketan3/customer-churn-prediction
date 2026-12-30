@@ -57,7 +57,7 @@ def assistant(row, result, batch, demo):
     st.subheader("Retention assistant")
     st.caption("Review sample accounts only. No emails or customer messages are sent.")
     a, b = st.columns([2, 1])
-    mode = a.selectbox("Task", MODES, key="assistant_mode")
+    mode = a.radio("Task", MODES, horizontal=True, key="assistant_mode")
     options = [OFFLINE, LOCAL] + ([CLOUD] if cloud_ready() else [])
     provider = b.selectbox("Writing mode", options, key="assistant_provider")
     if provider == CLOUD:
