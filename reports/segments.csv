@@ -1,0 +1,21 @@
+Segment,Customers,Churned,Group
+Month-to-month,3875,1655,Contract
+One year,1473,166,Contract
+Two year,1695,48,Contract
+DSL,2421,459,InternetService
+Fiber optic,3096,1297,InternetService
+No,1526,113,InternetService
+Bank transfer (automatic),1544,258,PaymentMethod
+Credit card (automatic),1522,232,PaymentMethod
+Electronic check,2365,1071,PaymentMethod
+Mailed check,1612,308,PaymentMethod
+0-6,1481,784,Tenure
+7-12,705,253,Tenure
+13-24,1024,294,Tenure
+25-48,1594,325,Tenure
+49-72,2239,213,Tenure
+0-40,1838,214,Charges
+>40-60,1080,276,Charges
+>60-80,1459,473,Charges
+>80-100,1764,653,Charges
+>100-120,902,253,Charges

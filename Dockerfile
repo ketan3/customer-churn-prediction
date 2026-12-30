@@ -6,5 +6,5 @@ COPY api api
 COPY src src
 COPY models models
 COPY reports reports
-COPY app.py .
+COPY app.py example.json .
 CMD ["python","-m","uvicorn","api.main:app","--host","0.0.0.0"]

@@ -1,5 +1,5 @@
 from typing import Literal
-from fastapi import FastAPI
+from fastapi import FastAPI, Body
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from src.predict import read_model, score
 
@@ -35,3 +35,9 @@ def health():
 @app.post("/predict")
 def predict(customer: Customer):
     return score(customer.model_dump())
+
+
+@app.post("/predict/batch")
+def predict_batch(customers: list[Customer] = Body(min_length=1, max_length=10_000)):
+    """Return scores in input order. Record numbers start at one."""
+    return [dict(record=i, **predict(customer)) for i, customer in enumerate(customers, 1)]

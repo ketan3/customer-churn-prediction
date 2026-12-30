@@ -43,3 +43,11 @@ Of 412 customers flagged, 240 churned and 172 stayed. The model missed 134 churn
 ## Limits
 
 This sample records historical churn. The split does not validate future performance. Check feature availability at prediction time, probability calibration, drift and subgroup performance before operational use. The demo has no authentication. Keep the API local and use sample records in the dashboard.
+
+## Churn trends and batch review
+
+Compare observed churn rates by contract, service, payment, tenure or monthly charges. Run `python -m src.segments` to rebuild the offline aggregate from the IBM sample. Each group covers the same 7,043 customers. Avoid adding totals across groups.
+
+Open **Batch review** to compare three sample contracts, download the CSV template, or upload up to 10,000 example rows (5 MB, UTF-8). Keep all nine headers and omit identifiers and targets. Use whole months for tenure. Results retain original record numbers starting at 1. Set outreach capacity and export the highest scoring records. The CSV stores probabilities as fractions. The review threshold stays at 0.42. Billed charges do not measure avoided loss.
+
+For programmatic use, POST a JSON array of 1 to 10,000 objects shaped like `example.json` to `/predict/batch`. The response preserves input order. Invalid records reject the batch. Try it locally in /docs with sample data.
