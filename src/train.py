@@ -53,10 +53,14 @@ def train():
     for col, levels in zip(CAT, model[0].named_transformers_["cat"].categories_):
         params["categories"][col] = dict(zip(levels, weights[offset:offset + len(levels)]))
         offset += len(levels)
+    # Group one-hot columns by original field for interventional linear SHAP.
+    params["frequencies"] = {col: fit[col].value_counts(normalize=True).to_dict() for col in CAT}
     from .predict import score
     portable = [score(row, params)["probability"] for row in test.to_dict("records")]
     np.testing.assert_allclose(portable, test_scores, atol=1e-10)
-    for path, obj in [("models/model.json", params), ("reports/results.json", report)]:
+    from .impact import reference
+    for path, obj in [("reports/reference.json", reference(fit, params)),
+                      ("models/model.json", params), ("reports/results.json", report)]:
         dest = ROOT / path
         dest.parent.mkdir(exist_ok=True)
         dest.write_text(json.dumps(obj, indent=2))

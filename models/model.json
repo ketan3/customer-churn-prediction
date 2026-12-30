@@ -49,5 +49,37 @@
       "No internet service": -0.17149543599534314,
       "Yes": -0.1701696843789855
     }
+  },
+  "frequencies": {
+    "Contract": {
+      "Month-to-month": 0.5546927002440648,
+      "Two year": 0.24162414022631462,
+      "One year": 0.2036831595296206
+    },
+    "InternetService": {
+      "Fiber optic": 0.43621033947193255,
+      "DSL": 0.34856889283337034,
+      "No": 0.21522076769469714
+    },
+    "PaymentMethod": {
+      "Electronic check": 0.3350343909474151,
+      "Mailed check": 0.23141779454182382,
+      "Bank transfer (automatic)": 0.22032394053694254,
+      "Credit card (automatic)": 0.2132238739738185
+    },
+    "PaperlessBilling": {
+      "Yes": 0.5959618371422232,
+      "No": 0.4040381628577768
+    },
+    "TechSupport": {
+      "No": 0.4941202573774129,
+      "Yes": 0.29065897492788995,
+      "No internet service": 0.21522076769469714
+    },
+    "OnlineSecurity": {
+      "No": 0.4972265364987797,
+      "Yes": 0.2875526958065232,
+      "No internet service": 0.21522076769469714
+    }
   }
 }
