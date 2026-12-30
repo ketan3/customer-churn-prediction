@@ -51,3 +51,13 @@ Compare observed churn rates by contract, service, payment, tenure or monthly ch
 Open **Batch review** to compare three sample contracts, download the CSV template, or upload up to 10,000 example rows (5 MB, UTF-8). Keep all nine headers and omit identifiers and targets. Use whole months for tenure. Results retain original record numbers starting at 1. Set outreach capacity and export the highest scoring records. The CSV stores probabilities as fractions. The review threshold stays at 0.42. Billed charges do not measure avoided loss.
 
 For programmatic use, POST a JSON array of 1 to 10,000 objects shaped like `example.json` to `/predict/batch`. The response preserves input order. Invalid records reject the batch. Try it locally in /docs with sample data.
+
+## Explain a review
+
+Customer review shows the five largest signed effects and expands to all nine. POST the same JSON as /predict to /explain to get the original prediction plus base_log_odds, shap_log_odds and actions. The downloaded JSON includes the same fields.
+
+For this additive logistic model, the exact interventional SHAP value of each field in log-odds is its fitted contribution minus its mean contribution across training rows. Numeric terms are already centered. Training frequencies center each categorical field as one group. Add the nine values to the training mean log-odds and apply the logistic function to recover the probability. These values describe associations, including among correlated fields. They do not estimate the impact of changing a plan.
+
+Flagged accounts get up to three rule-based conversation suggestions. Review these with a human. The optional draft button sends only the first predefined suggestion to Qwen 3 (qwen3:4b) at the Streamlit server's local Ollama endpoint, 127.0.0.1:11434. It requires Ollama and the model on that host. If unavailable the suggestions still work. Nothing is sent to customers.
+
+To reproduce the comparison, run `python -m src.benchmark`. With XGBoost and CatBoost installed, add `--extended`. The benchmark writes reports/benchmark.json without replacing model weights.

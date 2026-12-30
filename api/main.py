@@ -1,6 +1,7 @@
 from typing import Literal
 from fastapi import FastAPI, Body
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from src.retention import explain
 from src.predict import read_model, score
 
 app = FastAPI(title="Telco churn scoring", version="1.0")
@@ -41,3 +42,8 @@ def predict(customer: Customer):
 def predict_batch(customers: list[Customer] = Body(min_length=1, max_length=10_000)):
     """Return scores in input order. Record numbers start at one."""
     return [dict(record=i, **predict(customer)) for i, customer in enumerate(customers, 1)]
+
+
+@app.post("/explain")
+def explain_customer(customer: Customer):
+    return explain(customer.model_dump())

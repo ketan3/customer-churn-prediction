@@ -4,7 +4,9 @@ from api.batch import rank_csv
 from src.segments import REPORT
 import streamlit as st
 import pandas as pd
-from api.main import Customer, predict
+import httpx
+from api.main import Customer, explain_customer
+from src.retention import LABELS, draft
 from src.predict import ROOT, read_model
 
 st.set_page_config(page_title="Retention desk", layout="wide")
@@ -25,19 +27,48 @@ with review:
     billing = a.selectbox("Paperless billing", ["Yes", "No"])
     support = b.selectbox("Technical support", addon)
     security = c.selectbox("Online security", addon)
-    out = predict(Customer(tenure=tenure, MonthlyCharges=monthly, TotalCharges=total,
+    customer = Customer(tenure=tenure, MonthlyCharges=monthly, TotalCharges=total,
         Contract=contract, InternetService=internet, PaymentMethod=payment,
-        PaperlessBilling=billing, TechSupport=support, OnlineSecurity=security))
+        PaperlessBilling=billing, TechSupport=support, OnlineSecurity=security)
+    out = explain_customer(customer)
     st.divider()
     left, right = st.columns([2, 3])
     left.metric("Estimated churn probability", f"{out['probability']:.1%}")
     left.progress(out["probability"])
     left.subheader("Review for outreach" if out["review"] else "Below review threshold")
     left.caption(f"Review starts at {out['threshold']:.0%}. This demo uses historical sample data.")
-    right.markdown("**Largest contributions to the score**")
-    effects = pd.Series(out["contributions"]).sort_values(key=abs, ascending=False).head(4)
-    right.dataframe(effects.rename("Log-odds contribution").to_frame().round(3))
-    right.caption("Positive values raise the model score. These associations do not establish cause.")
+    row = customer.model_dump()
+    effects = out["shap_log_odds"]
+    left.markdown("**Suggested next steps**")
+    for action in out["actions"]:
+        left.write("• " + action)
+    left.caption("Rule-based guidance for human review. No action is sent automatically.")
+    if out["review"] and left.button("Draft opener with local Qwen"):
+        try:
+            with st.spinner("Drafting a question…"):
+                message = draft(out["actions"])
+            left.caption("AI draft · Review before use")
+            left.text(message)
+        except (httpx.HTTPError, ValueError):
+            left.info("Local Qwen is unavailable. Use the suggested steps above.")
+    right.subheader("What moved the score?")
+    top = list(effects)[:5]
+    chart = pd.DataFrame({"Factor": [f"{LABELS[k]} · {row[k]}" for k in top],
+                          "Higher": [max(0, effects[k]) for k in top],
+                          "Lower": [min(0, effects[k]) for k in top]})
+    right.bar_chart(chart, x="Factor", y=["Higher", "Lower"], horizontal=True,
+                    color=["#c35331", "#0d9488"], sort=False, height=270)
+    right.caption("Top five SHAP values in log-odds relative to training customers. "
+                  "Right raises the score and left lowers it. These are associations.")
+    with st.expander("See all nine factors and the calculation"):
+        st.dataframe(pd.DataFrame([{"Factor": LABELS[k], "Value": str(row[k]),
+                                    "SHAP (log-odds)": round(v, 4)} for k, v in effects.items()]),
+                     hide_index=True)
+        base = out["base_log_odds"]
+        delta = sum(effects.values())
+        st.write(f"Training mean {base:.3f} + combined impact ({delta:+.3f}) "
+                 f"= {base + delta:.3f} log-odds. Applying the logistic function gives "
+                 f"{out['probability']:.1%}.")
     st.download_button("Download prediction", json.dumps(out, indent=2), "prediction.json")
 with performance:
     r = json.loads((ROOT / "reports/results.json").read_text())
