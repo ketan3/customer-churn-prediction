@@ -4,6 +4,7 @@ from api.batch import rank_csv
 from src.segments import REPORT
 from src.campaign import campaign, monitor
 from src.what_if import render
+from src.assistant_ui import assistant
 import streamlit as st
 import pandas as pd
 import httpx
@@ -25,8 +26,8 @@ st.markdown("""
 <header class="desk-banner"><small>TELCO &nbsp; / &nbsp; CUSTOMER ANALYTICS</small>
 <h1>Retention desk</h1><p>Review risk, compare plans and estimate the value of outreach.</p></header>
 """, unsafe_allow_html=True)
-review, simulator, queue, insights, performance = st.tabs(
-    ["Customer review", "What-if simulator", "Batch & ROI", "Churn trends", "Model performance"])
+review, simulator, queue, insights, performance, advisor = st.tabs(
+    ["Customer review", "What-if simulator", "Batch & ROI", "Churn trends", "Model performance", "AI assistant"])
 levels = read_model()["categories"]
 with review:
     st.subheader("Account details")
@@ -113,6 +114,7 @@ with insights:
     st.dataframe(table, hide_index=True)
     st.caption("IBM Telco sample · Historical outcomes across all splits. Group differences do not establish cause.")
 
+batch = None
 with queue:
     st.subheader("Prioritize customers for review")
     st.write("Use sample data only. Upload up to 10,000 rows (5 MB). Record 1 is the first row after the header.")
@@ -171,3 +173,6 @@ with performance:
 
 with simulator:
     render(customer)
+
+with advisor:
+    assistant(row, out, batch, upload is None)

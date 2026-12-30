@@ -45,3 +45,11 @@ jobs:
         run: |
           docker build -t retention:test .
           docker run --rm retention:test python -c "from api.main import health; assert health()['ready']"
+      - name: Verify the assistant in Chrome using demo data
+        run: |
+          python -m pip install 'playwright>=1.50,<2'
+          python -m streamlit run app.py --server.headless=true --server.address=127.0.0.1 --server.port=8501 --browser.gatherUsageStats=false &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8501/_stcore/health
+          python tests/browser_smoke.py
