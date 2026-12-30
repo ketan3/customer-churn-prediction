@@ -41,7 +41,7 @@ def test_session(monkeypatch):
     ui.button(key="save_comparison").click().run()
     ui.selectbox(key="proposal_contract").select("Month-to-month").run()
     assert len(ui.session_state["session_history"]) == 1
-    assert ui.metric[-1].value == "+0.00 pp"
+    assert next(m.value for m in ui.metric if m.label == "Difference") == "+0.00 pp"
     ui.button(key="save_comparison").click().run()
     latest, previous = ui.session_state["session_history"]
     assert latest["Change (pp)"] == 0 and previous["Change (pp)"] < 0

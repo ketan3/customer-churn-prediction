@@ -2,6 +2,7 @@ import csv
 import json
 from api.batch import rank_csv
 from src.segments import REPORT
+from src.campaign import campaign, monitor
 from src.what_if import render
 import streamlit as st
 import pandas as pd
@@ -10,13 +11,25 @@ from api.main import Customer, explain_customer
 from src.retention import LABELS, draft
 from src.predict import ROOT, read_model
 
-st.set_page_config(page_title="Retention desk", layout="wide")
-st.caption("TELCO    /    CUSTOMER ANALYTICS")
-st.title("Retention desk")
-review, insights, queue, performance, simulator = st.tabs(
-    ["Customer review", "Churn trends", "Batch review", "Model performance", "What-if simulator"])
+st.set_page_config(page_title="Retention desk", page_icon=":material/insights:", layout="wide")
+st.markdown("""
+<style>
+[data-testid="stMainBlockContainer"] {max-width:1400px;padding-top:3.75rem}
+.desk-banner {background:linear-gradient(115deg,#102e40,#075a59);border-radius:18px;
+ color:#f4fffc;padding:24px 30px;margin-bottom:8px}
+.desk-banner small {color:#88edce;letter-spacing:2px;font-weight:650}
+.desk-banner h1 {color:white;font-size:2.1rem;padding:6px 0}
+.desk-banner p {margin:0;color:#dbf4ee}
+[data-testid="stMetric"] {font-variant-numeric:tabular-nums}
+</style>
+<header class="desk-banner"><small>TELCO &nbsp; / &nbsp; CUSTOMER ANALYTICS</small>
+<h1>Retention desk</h1><p>Review risk, compare plans and estimate the value of outreach.</p></header>
+""", unsafe_allow_html=True)
+review, simulator, queue, insights, performance = st.tabs(
+    ["Customer review", "What-if simulator", "Batch & ROI", "Churn trends", "Model performance"])
 levels = read_model()["categories"]
 with review:
+    st.subheader("Account details")
     a, b, c = st.columns(3)
     tenure = a.slider("Tenure in months", 0, 72, 5)
     monthly = b.number_input("Monthly charges", 0., 120., 79.5)
@@ -34,7 +47,7 @@ with review:
     out = explain_customer(customer)
     st.divider()
     left, right = st.columns([2, 3])
-    left.metric("Estimated churn probability", f"{out['probability']:.1%}")
+    left.metric("Estimated churn probability", f"{out['probability']:.1%}", border=True)
     left.progress(out["probability"])
     left.subheader("Review for outreach" if out["review"] else "Below review threshold")
     left.caption(f"Review starts at {out['threshold']:.0%}. This demo uses historical sample data.")
@@ -110,7 +123,9 @@ with queue:
     if upload is None:
         st.caption("Previewing three sample contracts with identical billing and service details.")
     try:
-        ranked = rank_csv(upload.getvalue() if upload is not None else demo.to_csv(index=False).encode())
+        batch = rank_csv(upload.getvalue() if upload is not None else demo.to_csv(index=False).encode(),
+                         include_features=True)
+        ranked = batch[["Record", "Probability", "Review", "Contract", "Monthly charges"]]
     except (ValueError, csv.Error) as exc:
         st.error(str(exc) if not isinstance(exc, UnicodeError) else "Save your CSV as UTF-8.")
     else:
@@ -128,6 +143,14 @@ with queue:
             shortlist = pool.head(count)
             st.dataframe(shortlist.assign(Probability=shortlist.Probability.map("{:.1%}".format)), hide_index=True)
             st.download_button("Export shortlist", shortlist.to_csv(index=False), "review.csv", "text/csv")
+        economics, health = st.tabs(["Campaign ROI", "Drift monitoring"])
+        with economics:
+            if pool.empty:
+                st.info("Choose a nonempty shortlist to calculate campaign returns.")
+            else:
+                campaign(shortlist)
+        with health:
+            monitor(batch)
 
 with performance:
     st.divider()

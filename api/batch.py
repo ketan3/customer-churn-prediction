@@ -8,7 +8,7 @@ LIMIT = 10_000
 FIELDS = list(Customer.model_fields)
 
 
-def rank_csv(raw):
+def rank_csv(raw, *, include_features=False):
     if len(raw) > 5_000_000:
         raise ValueError("Upload a CSV of 5 MB or less.")
     reader = csv.reader(StringIO(raw.decode("utf-8-sig")), strict=True)
@@ -30,7 +30,8 @@ def rank_csv(raw):
         except ValueError:
             raise ValueError(f"Check numbers and service options in record {number}.") from None
         out = predict(customer)
-        results.append({"Record": number, "Probability": out["probability"],
+        results.append({**(row if include_features else {}),
+                        "Record": number, "Probability": out["probability"],
                         "Review": out["review"], "Contract": customer.Contract,
                         "Monthly charges": customer.MonthlyCharges})
     if not results:

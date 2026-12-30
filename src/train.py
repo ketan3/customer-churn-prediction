@@ -58,7 +58,9 @@ def train():
     from .predict import score
     portable = [score(row, params)["probability"] for row in test.to_dict("records")]
     np.testing.assert_allclose(portable, test_scores, atol=1e-10)
-    for path, obj in [("models/model.json", params), ("reports/results.json", report)]:
+    from .impact import reference
+    for path, obj in [("reports/reference.json", reference(fit, params)),
+                      ("models/model.json", params), ("reports/results.json", report)]:
         dest = ROOT / path
         dest.parent.mkdir(exist_ok=True)
         dest.write_text(json.dumps(obj, indent=2))

@@ -79,3 +79,9 @@ For a private local demo with PostgreSQL, set CHURN_DB_PASSWORD in the shell env
 The database uses a persistent Docker volume without a published database port. Alternatively, install requirements.txt and set CHURN_HISTORY_DSN to a dedicated PostgreSQL database connection string for the dashboard process. The account needs permission to create the churn_comparisons table and read and insert records. Keep credentials out of source control.
 
 The dashboard reads the latest 50 summaries only when saving or pressing Load recent comparisons. Older rows remain in PostgreSQL. All visitors to that instance share history. Keep this mode local with sample data until authentication and access controls are in place.
+
+## Campaign ROI and monitoring
+
+Open **Batch & ROI** and select the review capacity. The ROI panel uses just the shortlist. It estimates saved accounts as the sum of scores times the assumed prevention rate. Each monthly bill is weighted by its churn score, extra months retained, prevention rate and contribution margin. Subtract the cost of contacting every shortlisted account to get net contribution. ROI divides this result by campaign cost and is unavailable when cost is zero. These are illustrative assumptions, with no measured intervention effect.
+
+Drift monitoring uses the full validated upload. The reference contains aggregate distributions of nine inputs and model scores from the 4,507 training rows. Retraining regenerates reports/reference.json. For each field, total variation distance is half the sum of absolute differences between bin shares. Numeric cut points are in src/impact.py. The default 15% threshold and minimum of 100 rows are screening heuristics. This is an on-demand check. Evaluating actual performance over time requires later churn outcomes.
