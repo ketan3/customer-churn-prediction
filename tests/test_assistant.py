@@ -63,7 +63,7 @@ def test_generation(monkeypatch):
 def test_ui():
     ui = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
     for mode in MODES:
-        ui.radio(key="assistant_mode").select(mode).run()
+        ui.radio(key="assistant_mode").set_value(mode).run()
         assert not ui.exception
     ui.text_input(key="batch_question_text").set_value("Who should I contact first?")
     next(b for b in ui.button if b.label == "Ask").click().run()
