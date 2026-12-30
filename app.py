@@ -59,11 +59,23 @@ with review:
     left.caption("Rule-based guidance for human review. No action is sent automatically.")
     right.subheader("What moved the score?")
     top = list(effects)[:5]
-    chart = pd.DataFrame({"Factor": [f"{LABELS[k]} · {row[k]}" for k in top],
-                          "Higher": [max(0, effects[k]) for k in top],
-                          "Lower": [min(0, effects[k]) for k in top]})
-    right.bar_chart(chart, x="Factor", y=["Higher", "Lower"], horizontal=True,
-                    color=["#c35331", "#0d9488"], sort=False, height=270)
+    chart = pd.DataFrame({"Factor": [LABELS[k] for k in top],
+                          "Value": [str(row[k]) for k in top],
+                          "Impact": [effects[k] for k in top]})
+    right.vega_lite_chart(chart, {
+        "height": 255,
+        "mark": {"type": "bar", "size": 24},
+        "encoding": {
+            "y": {"field": "Factor", "type": "nominal", "sort": None,
+                  "axis": {"title": None, "labelLimit": 145, "labelFontSize": 12}},
+            "x": {"field": "Impact", "type": "quantitative", "title": "SHAP value (log-odds)"},
+            "color": {"condition": {"test": "datum.Impact > 0", "value": "#c35331"},
+                      "value": "#0d9488"},
+            "tooltip": [{"field": "Factor", "type": "nominal"},
+                        {"field": "Value", "type": "nominal"},
+                        {"field": "Impact", "type": "quantitative", "format": "+.3f"}]
+        }
+    }, width="stretch")
     right.caption("Top five SHAP values in log-odds relative to training customers. "
                   "Right raises the score and left lowers it. These are associations.")
     with st.expander("See all nine factors and the calculation"):
