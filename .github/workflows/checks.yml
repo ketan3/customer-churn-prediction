@@ -44,6 +44,24 @@ jobs:
           server=$!
           trap 'kill "$server" || true' EXIT
           curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8501/_stcore/health
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import base64
+          with sync_playwright() as p:
+              browser = p.chromium.launch(channel="chrome", headless=True)
+              page = browser.new_page(viewport={"width":1300,"height":1400},color_scheme="light")
+              page.goto("http://127.0.0.1:8501")
+              page.get_by_text("72.1%",exact=True).first.wait_for(timeout=30000)
+              for tab,name,height in [("Customer review","review",1350),("What-if simulator","scenario",1030),("Churn trends","trends",1170)]:
+                  page.set_viewport_size({"width":1300,"height":height})
+                  page.get_by_role("tab",name=tab,exact=True).click()
+                  page.mouse.move(2,2)
+                  page.wait_for_timeout(1800)
+                  pic=base64.b64encode(page.screenshot(animations="disabled")).decode()
+                  for i in range(0,len(pic),4096):
+                      print("SHOT",name,i,pic[i:i+4096])
+              browser.close()
+          PY
           python tests/browser_smoke.py
       - name: Validate local deployment
         env:
